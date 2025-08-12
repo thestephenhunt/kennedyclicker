@@ -1,6 +1,6 @@
 import { j } from '@/jinaga-config';
 import { computeTicTacToeState, TicTacToeState } from '@/utils/ticTacToe';
-import { Draw, Game, model, Move, PlayerName, Playground, Win } from '@model/model';
+import { Draw, Game, model, Click, Move, PlayerName, Playground, Win, Player } from '@model/model';
 import { Jinaga } from 'jinaga';
 import { useSpecification } from 'jinaga-react';
 
@@ -15,7 +15,7 @@ type GameProjection = {
     challengerStarts: boolean;
 };
 
-export type PlayerRole = 'X' | 'O' | 'observer';
+export type PlayerRole = '1' | '2' | 'observer';
 export type GameResult = 'won' | 'lost' | 'drawn' | 'ongoing' | 'completed';
 
 export interface GameData {
@@ -25,13 +25,14 @@ export interface GameData {
     opponentName: string | null;
     challengerStarts: boolean;
     currentPlayerRole: PlayerRole;
-    isCurrentPlayerTurn: boolean;
+    //isCurrentPlayerTurn: boolean;
     gameResult: GameResult;
     createdAt: Date;
     moves: Move[];
+    clicks: Click[];
     ticTacToeState: TicTacToeState;
     makeMove: (position: number) => Promise<{ success: boolean; error?: string }>;
-    endGame: (onSuccess?: () => void) => Promise<{ success: boolean; error?: string }>;
+    //endGame: (onSuccess?: () => void) => Promise<{ success: boolean; error?: string }>;
 }
 
 export interface GameViewModel {
@@ -63,6 +64,13 @@ const movesSpec = model.given(Game).match((game) => Move.in(game)
         index: move.index,
         position: move.position,
         move,
+    }))
+);
+
+const clicksSpec = model.given(Game).match((game) => Click.in(game)
+    .select(click => ({
+        clickId: j.hash(click),
+        click,
     }))
 );
 
@@ -111,39 +119,40 @@ export function computePlayerRole(
     if (!currentPlayerId) return 'observer';
 
     // Determine who plays X and who plays O based on challengerStarts
-    const xPlayerId = challengerStarts ? challengerPlayerId : opponentPlayerId;
-    const oPlayerId = challengerStarts ? opponentPlayerId : challengerPlayerId;
+    const playerOneId = challengerStarts ? challengerPlayerId : opponentPlayerId;
+    const playerTwoId = challengerStarts ? opponentPlayerId : challengerPlayerId;
 
-    if (currentPlayerId === xPlayerId) return 'X';
-    if (currentPlayerId === oPlayerId) return 'O';
+    if (currentPlayerId === playerOneId) return '1';
+    if (currentPlayerId === playerTwoId) return '2';
     return 'observer';
 }
 
 // Helper function to compute if it's the current player's turn
-function computeIsCurrentPlayerTurn(
-    currentPlayerId: string | null,
-    challengerPlayerId: string,
-    opponentPlayerId: string,
-    movesLength: number,
-    challengerStarts: boolean
-): boolean {
-    if (!currentPlayerId) return false;
+// function computeIsCurrentPlayerTurn(
+//     currentPlayerId: string | null,
+//     challengerPlayerId: string,
+//     opponentPlayerId: string,
+//     movesLength: number,
+//     challengerStarts: boolean
+// ): boolean {
+//     if (!currentPlayerId) return false;
 
-    // Determine who plays X and who plays O based on challengerStarts
-    const xPlayerId = challengerStarts ? challengerPlayerId : opponentPlayerId;
-    const oPlayerId = challengerStarts ? opponentPlayerId : challengerPlayerId;
+//     // Determine who plays X and who plays O based on challengerStarts
+//     const xPlayerId = challengerStarts ? challengerPlayerId : opponentPlayerId;
+//     const oPlayerId = challengerStarts ? opponentPlayerId : challengerPlayerId;
 
-    // X always goes first, so even moves (0, 2, 4...) are X's turns
-    const isXTurn = movesLength % 2 === 0;
-    const isCurrentPlayerX = currentPlayerId === xPlayerId;
-    const isCurrentPlayerO = currentPlayerId === oPlayerId;
+//     // X always goes first, so even moves (0, 2, 4...) are X's turns
+//     const isXTurn = movesLength % 2 === 0;
+//     const isCurrentPlayerX = currentPlayerId === xPlayerId;
+//     const isCurrentPlayerO = currentPlayerId === oPlayerId;
 
-    return (isXTurn && isCurrentPlayerX) || (!isXTurn && isCurrentPlayerO);
-}
+//     return (isXTurn && isCurrentPlayerX) || (!isXTurn && isCurrentPlayerO);
+// }
 
 // Helper function to create move validation and execution
 function createMakeMoveFunction(
     currentPlayerId: string | null,
+    player: Player,
     gameProjection: GameProjection,
     moves: Move[],
     ticTacToeState: TicTacToeState,
@@ -158,40 +167,35 @@ function createMakeMoveFunction(
             return { success: false, error: 'Game not found' };
         }
 
-        // Validate position
+        // Validate if it's your side of the screen
         if (position < 0 || position > 8) {
-            return { success: false, error: 'Invalid position. Must be between 0 and 8' };
+            return { success: false, error: 'That\'s not your side!' };
         }
 
         // Check if it's the current player's turn
-        const xPlayerId = gameProjection.challengerStarts ? gameProjection.challengerPlayerId : gameProjection.opponentPlayerId;
-        const oPlayerId = gameProjection.challengerStarts ? gameProjection.opponentPlayerId : gameProjection.challengerPlayerId;
+        //const xPlayerId = gameProjection.challengerStarts ? gameProjection.challengerPlayerId : gameProjection.opponentPlayerId;
+        //const oPlayerId = gameProjection.challengerStarts ? gameProjection.opponentPlayerId : gameProjection.challengerPlayerId;
 
-        const isXTurn = moves.length % 2 === 0; // X always goes first
-        const isCurrentPlayerX = currentPlayerId === xPlayerId;
-        const isCurrentPlayerO = currentPlayerId === oPlayerId;
-        const isCurrentPlayerTurn = (isXTurn && isCurrentPlayerX) || (!isXTurn && isCurrentPlayerO);
-
-        if (!isCurrentPlayerTurn) {
-            return { success: false, error: 'It is not your turn' };
-        }
+        //const isXTurn = moves.length % 2 === 0; // X always goes first
+        //const isCurrentPlayerX = currentPlayerId === xPlayerId;
+        //const isCurrentPlayerO = currentPlayerId === oPlayerId;
+        //const isCurrentPlayerTurn = (isXTurn && isCurrentPlayerX) || (!isXTurn && isCurrentPlayerO);
 
         // Check if game is over
         if (ticTacToeState.isGameOver) {
             return { success: false, error: 'Game is already over' };
         }
 
-        // Check if position is empty
-        if (ticTacToeState.board[position] !== null) {
-            return { success: false, error: 'Position already occupied' };
-        }
+        // // Check if position is empty
+        // if (ticTacToeState.board[position] !== null) {
+        //     return { success: false, error: 'Position already occupied' };
+        // }
 
         try {
             // Create the Move fact
-            await jinaga.fact(new Move(
+            await jinaga.fact(new Click(
                 gameProjection.game,
-                moves.length, // index
-                position
+                player
             ));
             return { success: true };
         } catch (e) {
@@ -202,61 +206,61 @@ function createMakeMoveFunction(
 }
 
 // Helper function to create game ending function
-function createEndGameFunction(
-    currentPlayerId: string | null,
-    gameProjection: GameProjection,
-    ticTacToeState: TicTacToeState,
-    jinaga: Jinaga
-) {
-    return async (onSuccess?: () => void) => {
-        if (!currentPlayerId) {
-            return { success: false, error: 'You are not logged in' };
-        }
+// function createEndGameFunction(
+//     currentPlayerId: string | null,
+//     gameProjection: GameProjection,
+//     ticTacToeState: TicTacToeState,
+//     jinaga: Jinaga
+// ) {
+//     return async (onSuccess?: () => void) => {
+//         if (!currentPlayerId) {
+//             return { success: false, error: 'You are not logged in' };
+//         }
 
-        if (!gameProjection?.game) {
-            return { success: false, error: 'Game not found' };
-        }
+//         if (!gameProjection?.game) {
+//             return { success: false, error: 'Game not found' };
+//         }
 
-        // Check if game is already over
-        if (!ticTacToeState.isGameOver) {
-            return { success: false, error: 'Game is not over yet' };
-        }
+//         // Check if game is already over
+//         if (!ticTacToeState.isGameOver) {
+//             return { success: false, error: 'Game is not over yet' };
+//         }
 
-        try {
-            if (ticTacToeState.winner === 'draw') {
-                // Create Draw fact
-                await jinaga.fact(new Draw(gameProjection.game));
+//         try {
+//             if (ticTacToeState.winner === 'draw') {
+//                 // Create Draw fact
+//                 await jinaga.fact(new Draw(gameProjection.game));
 
-                // Call success callback if provided
-                onSuccess?.();
-            } else if (ticTacToeState.winner === 'X' || ticTacToeState.winner === 'O') {
-                // Determine the winning player
-                const challengerPlayer = gameProjection.game.challenge.challengerJoin.player;
-                const opponentPlayer = gameProjection.game.challenge.opponentJoin.player;
-                const xPlayer = gameProjection.challengerStarts ? challengerPlayer : opponentPlayer;
-                const yPlayer = gameProjection.challengerStarts ? opponentPlayer : challengerPlayer;
+//                 // Call success callback if provided
+//                 onSuccess?.();
+//             } else if (ticTacToeState.winner === 'X' || ticTacToeState.winner === 'O') {
+//                 // Determine the winning player
+//                 const challengerPlayer = gameProjection.game.challenge.challengerJoin.player;
+//                 const opponentPlayer = gameProjection.game.challenge.opponentJoin.player;
+//                 const xPlayer = gameProjection.challengerStarts ? challengerPlayer : opponentPlayer;
+//                 const yPlayer = gameProjection.challengerStarts ? opponentPlayer : challengerPlayer;
 
-                // X is the winner if challenger starts, otherwise O is the winner
-                const winningPlayer = ticTacToeState.winner === 'X'
-                    ? xPlayer
-                    : yPlayer;
+//                 // X is the winner if challenger starts, otherwise O is the winner
+//                 const winningPlayer = ticTacToeState.winner === 'X'
+//                     ? xPlayer
+//                     : yPlayer;
 
-                // Create Win fact
-                await jinaga.fact(new Win(gameProjection.game, winningPlayer));
-            } else {
-                return { success: false, error: 'Game state is invalid' };
-            }
+//                 // Create Win fact
+//                 await jinaga.fact(new Win(gameProjection.game, winningPlayer));
+//             } else {
+//                 return { success: false, error: 'Game state is invalid' };
+//             }
 
-            // Call success callback if provided
-            onSuccess?.();
+//             // Call success callback if provided
+//             onSuccess?.();
 
-            return { success: true };
-        } catch (e) {
-            console.error('Error ending game:', e);
-            return { success: false, error: 'Failed to end game' };
-        }
-    };
-}
+//             return { success: true };
+//         } catch (e) {
+//             console.error('Error ending game:', e);
+//             return { success: false, error: 'Failed to end game' };
+//         }
+//     };
+// }
 
 /**
  * Hook for retrieving a specific game by ID within a playground
@@ -322,28 +326,29 @@ export function useGame(
         gameProjection.challengerStarts
     );
 
-    const isCurrentPlayerTurn = computeIsCurrentPlayerTurn(
-        currentPlayerId,
-        gameProjection.challengerPlayerId,
-        gameProjection.opponentPlayerId,
-        moves.length,
-        gameProjection.challengerStarts
-    );
+    // const isCurrentPlayerTurn = computeIsCurrentPlayerTurn(
+    //     currentPlayerId,
+    //     gameProjection.challengerPlayerId,
+    //     gameProjection.opponentPlayerId,
+    //     moves.length,
+    //     gameProjection.challengerStarts
+    // );
 
     const makeMove = createMakeMoveFunction(
         currentPlayerId,
+        LabelOf,
         gameProjection,
         moves,
         ticTacToeState,
         jinaga
     );
 
-    const endGame = createEndGameFunction(
-        currentPlayerId,
-        gameProjection,
-        ticTacToeState,
-        jinaga
-    );
+    // const endGame = createEndGameFunction(
+    //     currentPlayerId,
+    //     gameProjection,
+    //     ticTacToeState,
+    //     jinaga
+    // );
 
     return {
         data: {
@@ -353,7 +358,7 @@ export function useGame(
             opponentName: gameProjection.opponentNames[0] || null,
             challengerStarts: gameProjection.challengerStarts,
             currentPlayerRole,
-            isCurrentPlayerTurn,
+            // isCurrentPlayerTurn,
             gameResult: computeGameResult(currentPlayerRole, ticTacToeState),
             createdAt: typeof gameProjection.game.challenge.createdAt === 'string'
                 ? new Date(gameProjection.game.challenge.createdAt)
@@ -361,7 +366,7 @@ export function useGame(
             moves,
             ticTacToeState,
             makeMove,
-            endGame,
+            // endGame,
         },
         isLoading: false,
         error: null,

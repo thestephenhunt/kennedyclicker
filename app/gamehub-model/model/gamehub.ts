@@ -192,6 +192,20 @@ export class Move {
     }
 }
 
+export class Click {
+    static Type = 'GameHub.Click' as const;
+    public type = Click.Type;
+
+    constructor(
+        public game: Game,
+        public player: Player,
+    ) { }
+
+    static in(game: LabelOf<Game>) {
+        return game.successors(Click, (click) => click.game);
+    }
+}
+
 export class Reject {
     static Type = 'GameHub.Reject' as const;
     public type = Reject.Type;
@@ -249,6 +263,7 @@ export const gameHubModel = (b: ModelBuilder) =>
         .type(Challenge, (m) => m.predecessor('challengerJoin', Join).predecessor('opponentJoin', Join))
         .type(Game, (m) => m.predecessor('challenge', Challenge))
         .type(Move, (m) => m.predecessor('game', Game))
+        .type(Click, (m) => m.predecessor('game', Game))
         .type(Reject, (m) => m.predecessor('challenge', Challenge))
         .type(Win, (m) => m.predecessor('game', Game).predecessor('winner', Player))
         .type(Draw, (m) => m.predecessor('game', Game));
