@@ -199,8 +199,8 @@ export default function GamePage() {
 
     // Get playground and game data
     const playground = usePlayground(code);
-    const { playerId } = usePlayer();
-    const game = useGame(j, playground.playground, decodedGameId || null, playerId);
+    const { playerId, player } = usePlayer();
+    const game = useGame(j, playground.playground, decodedGameId || null);
 
     const [isEndingGame, setIsEndingGame] = useState(false);
 

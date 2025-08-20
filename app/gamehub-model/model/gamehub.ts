@@ -199,6 +199,7 @@ export class Click {
     constructor(
         public game: Game,
         public player: Player,
+        public clickId: Date | string
     ) { }
 
     static in(game: LabelOf<Game>) {
